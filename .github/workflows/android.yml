@@ -19,17 +19,17 @@ permissions:
 env:
   SOURCE_REPO: https://atomgit.com/aztcd/halo2-android-debug.git
   SOURCE_REF: main
-  NDK_VERSION: '27.3.13750724'
+  NDK_VERSION: '30.0.16248370'
 
 jobs:
   android:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: Clone the sources from AtomGit
         run: git clone --depth 1 --branch "$SOURCE_REF" "$SOURCE_REPO" src
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -78,7 +78,7 @@ jobs:
           cp "$apk" dist/
 
       - name: Upload the APK to a release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: android-${{ github.run_number }}
           name: Halo 2 (native port) Android ${{ github.run_number }}
