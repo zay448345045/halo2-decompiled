@@ -36,7 +36,9 @@ void hs_scheduler_map_end(void)
 }
 
 /* Runs an AI command thread if it is due and returns its status.
-   The AI can resume a command wait immediately. A timed sleep must expire first.
+   A script function can hand control to the AI, for example after a move order. It then leaves the
+   thread in k_hs_thread_sleep_command_script, and the AI's next call here resumes it immediately.
+   A timed sleep must expire first.
    The result is 0 if the script finishes, 1 if it yields to the AI again, or 2 if the
    thread is not due or goes to sleep. */
 // @retail 0x209580
@@ -168,7 +170,8 @@ void hs_map_end(void)
 }
 
 /* Frees temporary expression nodes even if the scheduler has stopped.
-   If the scheduler is active, it first releases pending external expression threads. */
+   If the scheduler is active, it first releases the threads that hs_start_expression_thread
+   started and that are still pending. */
 // @retail 0x20a850
 void hs_temporary_data_release(void)
 {
@@ -211,7 +214,7 @@ void hs_map_begin(void)
 			record_pool_adopt_records(g_hs_expression_nodes, scenario->expression_node_count,
 				(byte *)scenario->expression_nodes);
 		if (scenario->script_count || scenario->string_binding_skip_block_count <= 0)
-			hs_bind_string_literals();
+			hs_bind_string_nodes();
 	}
 	g_object_list_headers->valid = true;
 	record_pool_release_all(g_object_list_headers);

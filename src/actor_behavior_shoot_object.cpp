@@ -1,6 +1,6 @@
 // @flags /O2 /arch:SSE /Gr
-// Path planning queues a shot at a route obstacle. A joint search can instead choose to shoot
-// an object blocking the actor's view of its target.
+// Two behaviors in which an actor shoots an object that is in the way. shoot_obstacle clears the actor's route.
+// Path planning queues it. shoot_blocker clears the actor's view of its target. A joint search can choose it.
 
 #include "actor_behavior_shoot_object.h"
 #include "actor_behavior.h"
@@ -134,8 +134,9 @@ void __stdcall actor_behavior_shoot_obstacle_control(long actor_index, s_slot *s
 	}
 }
 
-// Fire at the sight blocker's center even when stationary. A moving actor also gets a hold request,
-// which becomes a pass-through goal in forward flight.
+// Makes the actor fire at the center of the object that hides its target, whether or not the actor is moving.
+// A moving actor is also asked to stop (actor_hold_position). In forward flight it gets its present position
+// as a point to pass through instead.
 // @retail 0x1be370
 void __stdcall actor_behavior_shoot_blocker_control(long actor_index, s_slot *slot)
 {
@@ -193,7 +194,7 @@ long g_actor_behavior_shoot_obstacle_mask = k_alert_on_foot_mask;
 s_slot_action_handler g_actor_behavior_shoot_obstacle =
 {
 	{
-		_behavior_shoot_obstacle, _slot_with_callbacks, 0, k_initial_decision_stamp, 0,
+		_behavior_shoot_obstacle, _slot_action, 0, k_initial_decision_stamp, 0,
 		actor_behavior_shoot_obstacle_priority, actor_behavior_shoot_obstacle_evaluate,
 		actor_behavior_shoot_obstacle_start, 0, NONE, {0},
 		0, 0, 0, 0, 0, 0, 0
@@ -208,7 +209,7 @@ long g_actor_behavior_shoot_blocker_mask = k_behavior_alert_states;
 s_slot_action_handler g_actor_behavior_shoot_blocker =
 {
 	{
-		_behavior_shoot_blocker, _slot_with_callbacks, 0, k_initial_decision_stamp, 0,
+		_behavior_shoot_blocker, _slot_action, 0, k_initial_decision_stamp, 0,
 		actor_behavior_shoot_blocker_priority, actor_behavior_shoot_blocker_evaluate, slot_start_true, 0, NONE, {0},
 		0, 0, 0, 0, 0, 0, 0
 	},

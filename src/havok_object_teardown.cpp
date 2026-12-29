@@ -1,4 +1,6 @@
-// World teardown detaches physics components from game objects and updates the count of attached objects.
+// Detaches physics components from game objects and updates the count of attached objects.
+// This happens before a save or a load and before the physics world goes away.
+// Begin with havok_objects_detach_all at the end of the file.
 #include "havok_floating_point.h"
 #include "havok_world_step.h"
 #include "base_definitions.h"
@@ -33,9 +35,9 @@ struct s_havok_object_iterator
 PRIVATE __forceinline void havok_object_uncount(long object_index)
 {
 	s_havok_object *object = havok_object_get(object_index);
-	if (TEST_FIELD_BIT(object->havok_flag))
+	if (TEST_FIELD_BIT(object->is_counted_in_havok_object_count))
 	{
-		object->havok_flag = 0;
+		object->is_counted_in_havok_object_count = 0;
 		(*g_havok_object_count)--;
 	}
 }
@@ -52,7 +54,9 @@ PRIVATE __forceinline void havok_component_destroy_and_uncount(long component_in
 
 // Tries to detach all physics components before a save or a load and before the physics world goes away.
 // Teardown drains queued references, discards pending merges and makes up to three passes over the
-// objects while components remain. The world takes one last 10 ms step even if the pool still has entries.
+// objects while components remain. Components can remain after a pass because havok_memory_relieve_pressure
+// can restart the simulation, which attaches the objects again.
+// The world takes one last 10 ms step even if the pool still has entries.
 // @retail 0x1c2b10
 void havok_objects_detach_all()
 {

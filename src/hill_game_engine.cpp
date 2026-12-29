@@ -35,7 +35,9 @@ enum
 	k_hill_occupants_update_flag = 0x40
 };
 
-// This view of s_hill_state keeps the occupant bits unsigned. Each bit stands for one player slot.
+// The whole King of the Hill state: the outline, the team timers, the hill in use, the time until it moves,
+// the players inside and the colors. It is the same record as s_hill_state in hill_and_territories.cpp.
+// This view keeps the occupant bits unsigned. Each bit stands for one player slot.
 struct s_hill_move_state
 {
 	s_hill_polygon polygon;
@@ -162,15 +164,15 @@ static inline bool hill_teams_are_hostile(short team, short other_team)
 
 /* Draws the hill marker for this view. A local player with a unit also sees markers for nonhostile players. */
 // @retail 0x2bd820
-void c_hill_game_engine::draw_player_hud(long local_user)
+void c_hill_game_engine::draw_player_hud(long local_user_index)
 {
 	long player_index = NONE;
 
-	if (local_user != NONE)
+	if (local_user_index != NONE)
 	{
-		player_index = g_local_player_assignments->entries[local_user];
+		player_index = g_local_player_assignments->entries[local_user_index];
 	}
-	hill_marker(local_user, &((s_hill_move_state *)g_hill_game_state)->polygon);
+	hill_marker(local_user_index, &((s_hill_move_state *)g_hill_game_state)->polygon);
 	if (player_index != NONE)
 	{
 		s_player_datum *player = PLAYER_DATUM_AT(player_index);
@@ -369,6 +371,7 @@ void c_hill_game_engine::update()
 
 		// The last tick before a move still counts toward the old hill.
 		hill_update_scores();
+		// Here mode_setting is the time between hill moves in seconds. Zero keeps the hill in place.
 		if (g_current_game->mode_setting)
 		{
 			s_hill_move_state *state = (s_hill_move_state *)g_hill_game_state;
@@ -383,7 +386,8 @@ void c_hill_game_engine::update()
 				if (next_hill == NONE)
 					goto mark_hill_changed;
 
-				// hill_set can leave the old count in place. Test the stored outline after each choice.
+				// Choose hills until the stored outline is valid. hill_set leaves the old count in place for a hill
+				// with fewer than four outline markers, so such a hill can still pass this test.
 				for (;;)
 				{
 					state->polygon.hill_set(next_hill);

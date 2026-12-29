@@ -1,6 +1,7 @@
 // @flags /O2 /Ob1 /arch:SSE /Gr
-/* The session browser shows the party's name, open slots and players from the session
-   manager's party_session. During the party's own multiplayer game the summary also includes scores and the round clock. */
+/* This file builds the summary of the party that the host sends to the session browsers of other machines.
+   It takes the party's name, open slots and players from the session manager's party_session. During the party's
+   own multiplayer game the summary also includes scores and the round clock. */
 
 #include "base_definitions.h"
 #include <string.h>
@@ -73,7 +74,7 @@ bool __stdcall network_session_build_browser_summary(s_session_description *outp
 						if (SESSION_STATE_IS_LIVE(current->state))
 							variant = (s_game_variant const *)current->multiplayer_rules;
 						// The leader supplies the session name. The host supplies the address.
-						const wchar_t *name = membership->members[membership->leader_index].properties.description;
+						const wchar_t *name = membership->members[membership->leader_index].properties.session_name;
 						current->get_map_selection(&campaign_id, &map_id, &scenario_path);
 						memset(output, 0, sizeof(*output));
 						output->version = k_session_description_version;
@@ -132,7 +133,7 @@ bool __stdcall network_session_build_browser_summary(s_session_description *outp
 								break;
 							}
 						}
-						output->lobby_mode = network_session_interface_get_lobby_mode() == _party_purpose_matchmaking ?
+						output->party_purpose = network_session_interface_get_party_purpose() == _party_purpose_matchmaking ?
 							_party_purpose_matchmaking : _party_purpose_own_game;
 
 						// The browser reports the session manager's activity, such as matchmaking or playing.

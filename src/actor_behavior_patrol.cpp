@@ -1,5 +1,5 @@
 // @flags /O2 /arch:SSE /Gr
-/* On patrol (type 0x6d), an actor moves between squad areas on foot or in a vehicle.
+/* On patrol (_behavior_patrol_route), an actor moves between squad areas on foot or in a vehicle.
    Each circuit covers up to 32 areas. Start at actor_patrol_select_destination for the choice
    of area and actor_behavior_patrol_move for the trip there. */
 
@@ -22,7 +22,6 @@ enum
 	k_patrol_area_type_mask = k_area_type_default_flag | k_area_type_preferred_flag,
 	k_minimum_patrol_areas = 2,
 	k_patrol_history_bits = 32,
-	_firing_position_search_squad_area = 4,
 	k_foot_patrol_exclusion_mask_limit = 4,
 	k_vehicle_patrol_exclusion_mask_limit = 2
 };
@@ -100,7 +99,7 @@ void __stdcall actor_behavior_patrol_set_pace(long actor_index, s_slot *slot)
 s_slot_action_handler g_actor_behavior_patrol =
 {
 	{
-		_behavior_patrol_route, _slot_with_callbacks, k_any_alert_on_foot_or_driver_mask, k_initial_decision_stamp, 0,
+		_behavior_patrol_route, _slot_action, k_any_alert_on_foot_or_driver_mask, k_initial_decision_stamp, 0,
 		actor_behavior_patrol_priority, actor_behavior_evaluate_continue, actor_behavior_patrol_start, 0, NONE, {0},
 		0, 0, 0, 0, 0, 0, 0
 	},
@@ -252,6 +251,8 @@ bool __stdcall actor_behavior_patrol_move(long actor_index, s_slot *slot)
 			reference = actor_adopt_firing_position(actor_index, selected, displaced_actor_index, scratch, has_search_path, true);
 			if (REFERENCE_EQUAL(reference, g_firing_position_none))
 			{
+				// Failed routes advance path_exclusion_mask. Past the limit, which is lower in a vehicle,
+				// remember the position. The search skips positions in the actor's history.
 				if (actor->path_exclusion_mask > k_foot_patrol_exclusion_mask_limit ||
 					(actor->vehicle_index != NONE && actor->path_exclusion_mask > k_vehicle_patrol_exclusion_mask_limit))
 					actor_remember_firing_position(actor_index, selected, false);

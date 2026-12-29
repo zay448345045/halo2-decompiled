@@ -14,8 +14,6 @@
 #include "first_person_users.h"
 #include "shader_external_vector.h"
 
-enum { k_interface_default_font = 0 };
-
 /* Campaign scripts reveal and complete objectives in this array. */
 extern long *g_mission_objective_states;
 
@@ -48,6 +46,8 @@ void interface_dispose_from_old_map(void)
 }
 
 // Returns the tag index for the requested interface asset from the globals tag.
+// asset_kind is one of the _interface_tag_ numbers, which hud.cpp, hud_prompts_and_item_messages.cpp
+// and radar_blip_rendering.cpp each define for themselves.
 // The first entry of the interface block and the requested slot must exist.
 // @retail 0x13e615
 long interface_globals_tag_at(short asset_kind)

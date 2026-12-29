@@ -85,11 +85,7 @@ enum
 #define k_multiplayer_bit_territories 5
 #define k_multiplayer_bit_assault 6
 
-/* Flag in s_object_placement_data::flags that starts the object's physics at rest. */
-#define k_placement_data_physics_at_rest_flag 8
-
-/* Flag masks in s_placement_object::flag_bits. */
-#define k_object_placement_hidden_flag 0x80
+/* Flag in s_placement_object::flag_bits for an object that a BSP switch took out of the world. */
 #define k_object_hidden_by_bsp_flag 0x8000000
 
 /* The scenario's trigger volumes for crossing between BSPs, an array of s_bsp_transition_volume_reference. */
@@ -100,7 +96,7 @@ struct s_scenario_transition_volumes_view
 };
 CHECK_OFFSET(s_scenario_transition_volumes_view, bsp_transition_volumes, 0x380);
 
-// The fields of a live object that placement uses. placement_hidden is independent of the hidden bit used by
+// The fields of a live object that placement uses. is_removed_from_world is independent of the hidden bit used by
 // object_or_parent_hidden.
 struct s_placement_object
 {
@@ -110,7 +106,7 @@ struct s_placement_object
 		struct
 		{
 			dword unknown0 : 7;
-			dword placement_hidden : 1;
+			dword is_removed_from_world : 1;
 			dword is_in_clusters : 1;
 			dword unknown9 : 18;
 			dword hidden_by_bsp : 1;
@@ -177,7 +173,7 @@ PRIVATE inline s_scenario_block *scenario_get_placement_block(void *scenario, lo
 	return (s_scenario_block *)((byte *)scenario + definition->scenario_datums_offset);
 }
 
-/* Returns the placement with this index in the block for this object type, or NULL without one. */
+/* Returns the placement by type and index, or NULL for a missing block or invalid placement index. */
 // @retail 0xd5260
 s_scenario_object_placement *scenario_lookup_spawn_record(long type, long index)
 {
@@ -199,7 +195,7 @@ s_scenario_object_placement *scenario_lookup_spawn_record(long type, long index)
 
 // Returns true if a BSP switch hides an unnamed object instead of deleting it when it cannot stay.
 // Units, items, machines, controls, crates and creatures qualify by type alone.
-// Unnamed scenery qualifies only if its model has damage data.
+// Scenery needs a model with damage data.
 // @retail 0xd5990 standard
 bool object_placement_can_persist(long type, long tag_index)
 {
@@ -222,8 +218,8 @@ bool object_placement_can_persist(long type, long tag_index)
 	return result;
 }
 
-/* Returns the palette entry that names a placement's tag. The placement's type selects the palette.
-   Gives NULL if the type, palette or entry is missing. */
+/* Returns the entry that names the placement's tag in the palette for its object type.
+   A bad index or missing palette gives NULL. The entry's tag index can be NONE. */
 // @retail 0xd58a0
 s_scenario_palette_entry *scenario_get_placement_palette_entry(s_scenario_object_placement const *record, void *scenario)
 {
@@ -250,9 +246,9 @@ s_scenario_palette_entry *scenario_get_placement_palette_entry(s_scenario_object
 	return result;
 }
 
-/* Translates the scenario's BSP policy into the object's policy. The default policy depends on placement
-   source and object type. Returns NONE for an unknown policy or for an unknown source under the default
-   policy. Explicit policies ignore the source. */
+/* Translates the scenario's BSP policy into the object's policy. The default depends on
+   the source, object type and origin BSP. Returns NONE for an unknown policy or an unknown
+   source under the default policy. */
 // @retail 0xd5a70
 long object_placement_get_bsp_policy(s_scenario_object_placement const *record)
 {
@@ -313,8 +309,9 @@ bool object_placement_is_map_spawn(s_scenario_object_placement const *record)
 	return creatable && (persistent || named_or_not_origin_only);
 }
 
-/* Checks whether the placement can spawn in the loaded BSP. Havok passes force when rebuilding
-   its scenery map to bypass the initial check for automatic creation. The BSP restrictions still apply. */
+/* Returns true if the placement can spawn in the loaded BSP. Havok passes force when rebuilding
+   its scenery map to bypass the first automatic creation check. The BSP restrictions and the
+   automatic creation check in the map load test still apply. */
 // @retail 0xd5910
 bool object_placement_can_spawn_here(s_scenario_object_placement const *record, bool force)
 {
@@ -338,9 +335,9 @@ bool object_placement_can_spawn_here(s_scenario_object_placement const *record, 
 	return result;
 }
 
-/* A trigger volume in which objects can cross between two BSPs. key holds the higher BSP index in its upper
-   half and the lower index in its lower half. Two binary searches select the references to test.
-   The reversed upper bound comparison can include other BSP pairs or leave the range empty. */
+/* A trigger volume for a BSP crossing, or NONE. The higher BSP index occupies the upper
+   half of key and the lower index the lower half. The reversed upper bound comparison
+   can include other BSP pairs or leave the search range empty. */
 struct s_bsp_transition_volume_reference
 {
 	long key;
@@ -520,19 +517,19 @@ bool object_placement_can_stay(long object_index, s_scenario_object_placement co
 	return result;
 }
 
-// Clears the flag that hides the object from placement.
+// Clears the flag that keeps the object out of the world.
 // If a structure is loaded and the object is outside the clusters, adds it to the clusters.
 __forceinline void object_placement_unhide(long object_index)
 {
 	s_placement_object *object = PLACEMENT_OBJECT(object_index);
 
-	object->flags.placement_hidden = false;
+	object->flags.is_removed_from_world = false;
 	if (!TEST_FIELD_BIT(object->flags.is_in_clusters) && g_object_globals && g_object_globals->structure_loaded)
 		object_add_to_clusters(object_index, 0);
 }
 
-/* Hides a persistent object so that a later switch can restore it, or deletes any other object with its
-   children. On a distributed client, objects attached to the simulation are exempt from deletion. */
+/* Hides named or persistent objects for later restoration and deletes others with their children.
+   Distributed clients spare replicated objects and detach replicated children before deletion. */
 // @retail 0xd52b0
 void object_placement_hide_or_delete(long object_index)
 {
@@ -549,7 +546,7 @@ void object_placement_hide_or_delete(long object_index)
 		if (TEST_FIELD_BIT(current->flags.is_in_clusters))
 			object_remove_from_clusters(object_index);
 		dword *flags = &current->flag_bits;
-		*flags |= k_object_placement_hidden_flag;
+		*flags |= (long)k_object_removed_from_world_flag;
 		current->flag_bits |= k_object_hidden_by_bsp_flag;
 	}
 	else
@@ -566,15 +563,15 @@ void object_placement_hide_or_delete(long object_index)
 	}
 }
 
-/* Show an object that a BSP switch hid and assign it to the loaded structure.
-   Putting it back into the map can request deletion if it lies outside all active clusters,
-   has the flag for deletion on deactivation and is not a client copy. */
+/* Restores placement hidden by a BSP switch and assigns the object to the loaded BSP.
+   Visibility stays unchanged. A failed active cluster test can request deletion of an object
+   marked for deletion on deactivation unless it is a client copy. */
 // @retail 0xd4ff0
 void object_placement_restore_hidden(long object_index)
 {
 	s_placement_object *object = PLACEMENT_OBJECT(object_index);
 
-	if (TEST_FIELD_BIT(object->flags.placement_hidden) && TEST_FIELD_BIT(object->flags.hidden_by_bsp))
+	if (TEST_FIELD_BIT(object->flags.is_removed_from_world) && TEST_FIELD_BIT(object->flags.hidden_by_bsp))
 	{
 		object_placement_unhide(object_index);
 		object->flags.hidden_by_bsp = false;
@@ -588,9 +585,9 @@ struct s_placement_object_iterator
 	s_object_table_cursor iterator;
 };
 
-/* Keeps, hides, deletes or restores each object when the BSP changes. Children and objects with no
-   placement source are skipped. Objects tied to players stay through a switch. Only objects hidden by a
-   previous switch can become visible again here. */
+/* Keeps, hides, deletes or restores objects before a BSP change. The walk skips children and
+   objects without a placement source. Objects tied to players stay. Restoration brings back
+   only what a previous switch took out of the world. */
 // @retail 0xd4e60
 void __stdcall object_placement_on_bsp_change(short bsp_index)
 {
@@ -611,7 +608,7 @@ void __stdcall object_placement_on_bsp_change(short bsp_index)
 			s_scenario_object_placement *record =
 				((1 << iteration.object->placement_source) & k_scenario_placement_source_mask) ?
 					scenario_lookup_spawn_record(iteration.object->type, iteration.object->placement_index) : NULL;
-			bool hidden = TEST_FIELD_BIT(iteration.object->flags.placement_hidden);
+			bool hidden = TEST_FIELD_BIT(iteration.object->flags.is_removed_from_world);
 			bool hidden_by_switch = TEST_FIELD_BIT(iteration.object->flags.hidden_by_bsp);
 			long object_index = iteration.iterator.object_index;
 			bool stays = object_placement_can_stay(object_index, record, bsp_index, previous_bsp_index);
@@ -640,10 +637,9 @@ void __stdcall object_placement_on_bsp_change(short bsp_index)
 	g_object_placement_globals->last_bsp_index = bsp_index;
 }
 
-// Builds the object creation data from the palette tag and scenario overrides and returns true on success.
-// Returns false if creation is turned off or the placement has no usable palette entry or tag.
-// If creation is enabled and the selected entry has no tag, the function still writes the identifier,
-// placement index and physics-at-rest flag.
+// Builds creation data from the palette tag and scenario overrides. Returns false if creation
+// is disabled or the type definition, palette entry or tag is missing. If only the tag is missing,
+// still writes the identifier, placement index and physics-at-rest flag.
 // @retail 0xd5060
 bool object_placement_build_from_scenario(s_scenario_block *palette, long type, long placement_index,
 	s_scenario_object_placement const *record, bool start_at_rest, s_object_placement_data *placement)
@@ -652,7 +648,7 @@ bool object_placement_build_from_scenario(s_scenario_block *palette, long type, 
 	bool result = false;
 	s_object_type_definition *definition = g_object_type_definition_table[type];
 
-	/* In multiplayer, a non-default scenery mask overrides the scenario creation flag. */
+	/* A nondefault scenery mask overrides the creation flag for the multiplayer engines below. */
 	if (type == _object_kind_scenery && g_current_game->game_type == _game_state_multiplayer)
 	{
 		word multiplayer_flags = record->multiplayer_flags;
@@ -692,7 +688,7 @@ bool object_placement_build_from_scenario(s_scenario_block *palette, long type, 
 		s_scenario_palette_entry *entry = &((s_scenario_palette_entry *)palette->elements)[record->palette_index];
 		long tag_index = entry->tag_index;
 
-		// A missing tag leaves the return value false. The identifier and placement flags are still written below.
+		// Without a tag, only the identifier, placement index and physics-at-rest flag change.
 		if (tag_index != NONE)
 		{
 			object_placement_set_defaults(placement, entry->tag_index, NONE, NULL);
@@ -722,20 +718,19 @@ bool object_placement_build_from_scenario(s_scenario_block *palette, long type, 
 
 		// The scenario can put any object at rest. The caller can request it for selected types.
 		if (start_at_rest && ((1 << record->type) & k_object_units_machines_crates_creatures_mask))
-			placement->flags |= k_placement_data_physics_at_rest_flag;
+			placement->flags |= (long)k_placement_at_rest_flag;
 		else if (((byte)(record->flags >> k_scenario_placement_physics_at_rest_bit) & 1))
-			placement->flags |= k_placement_data_physics_at_rest_flag;
+			placement->flags |= (long)k_placement_at_rest_flag;
 		else
-			placement->flags &= ~k_placement_data_physics_at_rest_flag;
+			placement->flags &= ~(long)k_placement_at_rest_flag;
 		placement->scenario_placement_index = placement_index;
 	}
 	return result;
 }
 
-// Creates automatic placements that have a name, can persist or have a policy other than origin only.
-// An explicit BSP mask qualifies even if it lists only the origin BSP.
-// Distributed clients leave replicated objects to the host.
-// With skip_existing set, a placement whose object already exists is skipped.
+// Tries to create automatic placements that are named, persistent or unrestricted by an origin-only policy.
+// Distributed clients leave replicated objects to the host. Occupied names always block creation.
+// skip_existing also skips existing identifiers.
 // @retail 0xd5560
 void object_placement_spawn_map_objects(bool skip_existing)
 {
@@ -770,7 +765,7 @@ void object_placement_spawn_map_objects(bool skip_existing)
 	}
 }
 
-// One bit per scenario placement of the map, set if its object exists.
+// One bit per placement, set if its object exists at the start of the BSP pass.
 struct s_scenario_object_bits
 {
 	dword bits[k_scenario_object_bit_word_count];
@@ -781,8 +776,8 @@ struct s_scenario_object_bits
 	}
 };
 
-// Returns true if the placement qualifies for creation in the loaded BSP.
-// force bypasses the initial check for automatic creation. The BSP restrictions still apply.
+// Returns true if the placement can spawn in the loaded BSP.
+// force bypasses only the initial automatic creation check.
 // Under /Ob1 the BSP pass inlines this copy of object_placement_can_spawn_here to match the original's code.
 PRIVATE __forceinline bool object_placement_is_bsp_eligible(s_scenario_object_placement const *record, bool force)
 {
@@ -806,8 +801,8 @@ PRIVATE __forceinline bool object_placement_is_bsp_eligible(s_scenario_object_pl
 	return result;
 }
 
-/* Creates the objects of the loaded BSP that are missing. It first marks the placements whose objects exist,
-   by type and index. Named and persistent objects belong to the map load. */
+/* Tries to create missing, unnamed, nonpersistent objects eligible for the loaded BSP,
+   including placements that qualified at map load. Tracks existing objects by type and index. */
 // @retail 0xd5640
 void object_placement_spawn_missing_bsp_objects()
 {
@@ -875,7 +870,7 @@ void object_placement_spawn_missing_bsp_objects()
 
 			s_scenario_object_placement *record = (s_scenario_object_placement *)(block->elements + i * placement_size);
 
-			// The map load already handled named and persistent objects.
+			// Leave named and persistent objects to the map load.
 			if (record->name_index != NONE)
 				continue;
 

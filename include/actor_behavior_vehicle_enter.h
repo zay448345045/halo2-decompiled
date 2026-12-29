@@ -1,5 +1,7 @@
 /* Actors choose vehicles and reserve seats together. The driver can bring the vehicle and its riders into the
-   same squad. Other triggers let drivers patrol, travel to squad areas or crouch under fire. */
+   same squad. Other triggers let drivers patrol, travel to squad areas or crouch under fire.
+   The functions below also answer questions about vehicles and seats for other files, such as who steers,
+   which seat an actor can take and how well it can reach that seat. */
 
 #ifndef ACTOR_BEHAVIOR_VEHICLE_ENTER_H
 #define ACTOR_BEHAVIOR_VEHICLE_ENTER_H
@@ -7,11 +9,14 @@
 #include "real_math_types.h"
 #include "layout_checks.h"
 
-/* The approach point is the start of the entry animation, even when the score uses the distance
+/* Where an actor enters a seat and how well it can reach it. actor_score_seat_approach fills this in.
+   In a search for a seat the highest score wins.
+   The approach point is the start of the entry animation, even when the score uses the distance
    to the seat marker. The entry direction points horizontally from the start to the marker.
    If that offset is too short to normalize, the actor keeps its forward direction.
    The horizontal dot product compares the actor's forward vector with the entry direction. It must
-   exceed 0.6 for facing. approaching requires a positive dot product and a distance under 1.1 units.
+   exceed 0.6 for facing.
+   near_and_facing_toward_entry requires a positive dot product and a distance under 1.1 units.
    close requires only a distance under 0.4 units. */
 struct s_seat_approach_result
 {
@@ -20,7 +25,7 @@ struct s_seat_approach_result
 	real score;
 	bool close;
 	bool facing;
-	bool approaching;
+	bool near_and_facing_toward_entry;
 };
 CHECK_OFFSET(s_seat_approach_result, score, 0x18);
 CHECK_SIZE(s_seat_approach_result, 0x20);
@@ -47,8 +52,9 @@ long __fastcall vehicle_get_outermost(long object_index);
    If supplied, seat_object_index receives the owner. Both indices are NONE if no steering seat is found. */
 short __fastcall vehicle_find_driver_seat(long object_index, long *seat_object_index);
 
-/* Looks up the occupant on the steering seat's owner using the combined seat index returned above.
-   On an attached unit this can miss the driver or find another occupant. Returns NONE on a miss. */
+/* Returns the index of the unit in the vehicle's first steering seat, or NONE if the lookup finds nobody.
+   The lookup uses the combined seat index returned above on the seat's owner.
+   On an attached unit this can miss the driver or find another occupant. */
 long __fastcall vehicle_get_steering_unit(long object_index);
 
 /* Returns true for a blocked or reserved seat or during the actor's delay before reentering that seat.

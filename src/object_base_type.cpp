@@ -26,6 +26,7 @@
 #include "angles.h"
 #include "dynamic_lights.h"
 #include "game_engine_shared_rules.h"
+#include "damage.h"
 #include "object_attachment.h"
 #include "game_engine_defaults.h"
 #include "color_interpolation.h"
@@ -66,13 +67,12 @@ enum
 
 enum
 {
-	/* in export_flags of the object */
+	/* In export_flags of the object, a copy of emblem_flags in s_player_appearance. */
 	k_emblem_appearance_bit_0 = 1,
 	k_emblem_appearance_bit_1 = 2,
 	k_emblem_appearance_bit_2 = 4,
 	k_emblem_export_in_campaign = 8,
 
-	k_player_shield_limit = 2,
 	_definition_scale_attachments_bit = 9, /* in s_object_definition::flags */
 	k_definition_update_tints = 1, /* in s_object_definition::runtime_flags */
 	k_color_interpolation_hsv = 1, /* color_interpolate blends hue, saturation and brightness */
@@ -147,9 +147,11 @@ CHECK_SIZE(s_base_object_header, 0xc);
 long *g_object_indices_by_name;
 s_object_globals *g_object_globals;
 
-// Writes the requested emblem value and returns true if the object exports emblem values.
-// The foreground is a fraction of 64 and the background a fraction of 32. One name gives a constant 1.
-// Three others test individual emblem flags. Campaign maps require the object's export flag.
+// Writes a value that describes the player emblem stored in the object and returns true if the object
+// exports such values, which means that it gives them out. Campaign maps require k_emblem_export_in_campaign
+// in the object's flags. Elsewhere every object exports them.
+// The foreground index is divided by 64 and the background index by 32. _hud_function_appearance_one gives 1.
+// Flag bit 0 gives 0 when set and 1 when clear. Bits 1 and 2 give 1 when set and -1 when clear.
 // An unknown name still succeeds with zero when exported. A missing object or a disabled export
 // gives zero and returns false.
 // @retail 0xbc970
@@ -496,7 +498,7 @@ bool __stdcall object_query_function_value(long object_index, long name, real *o
 	case _object_function_shield_empty:
 		if ((g_current_game->game_type != _game_state_multiplayer || !((1 << object->object_type) & k_object_unit_mask) ||
 			((s_unit_record *)object)->controlling_player == NONE ||
-			game_engine_get_maximum_shield(((s_unit_record *)object)->controlling_player, k_player_shield_limit) > 0.0f) &&
+			game_engine_get_maximum_shield(((s_unit_record *)object)->controlling_player, k_player_shield_limit_selector) > 0.0f) &&
 			object->shield_vitality == 0.0f)
 			value = 1.0f;
 		else

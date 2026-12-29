@@ -1,4 +1,6 @@
-/* Players find squads over System Link or enter matchmaking. The lobby shows the map, rules,
+/* Opens the squad browser and the matchmaking screen, checks the lobby's game and updates the parts of the
+   lobby screen. The class of the lobby screen is in session_lobby_screen.h. A squad is a party of players.
+   Players find squads over System Link or enter matchmaking. The lobby shows the map, rules,
    player list and team choices while the leader sets up the game. */
 
 #ifndef NETWORK_SESSION_SCREENS_H
@@ -25,7 +27,8 @@ c_ui_screen *__stdcall matchmaking_screen_load(s_screen_parameters *parameters);
 /* Always return true to close the dialog, whichever controller made the choice. */
 bool __stdcall dialog_callback_accept(long controller);
 
-/* Clear the local leader's editing flag when the shared submenu window has no open or pending screen. */
+/* On the party leader's machine, clear the flag that tells the other players that the leader is editing the
+   game settings. Do so only when the shared submenu window has no open or pending screen. */
 void __fastcall session_lobby_clear_leader_in_settings(void);
 
 /* Return true if the lobby has a map, variant data and either a campaign ID or a game type
@@ -62,12 +65,12 @@ void __fastcall session_lobby_screen_update_campaign_info(c_ui_widget *screen);
 void __fastcall session_lobby_screen_update_map_image(c_ui_widget *screen);
 
 /* Show the first count players in the order given by the party player indices in players.
-   local_list gives the player index for each of the four controllers so a pending team choice
-   can override the assigned team. Hide unused rows and their voice icons.
+   player_index_by_controller gives the player index for each of the four controllers so a pending
+   team choice can override the assigned team. Hide unused rows and their voice icons.
    A lobby_mode of NONE clears the list. */
 void __fastcall session_lobby_screen_update_player_list(
 	c_session_lobby_screen *screen, long lobby_mode, s_game_variant *variant, long *players,
-	long *local_list, long count);
+	long *player_index_by_controller, long count);
 
 /* Show the variant's game type icon and up to five settings, and update the last game's results label.
    Even without a variant, show the label if the last game has players and hide it otherwise. */

@@ -36,15 +36,15 @@ static void port_test(void)
 	g_frame_storage.sheets_tag_index = 1;
 	for (int i = 0; i < 1000; i++)
 	{
-		port_random.seed = port_seed = 277 + i;
+		port_random.local_seed = port_seed = 277 + i;
 		g_layered_fog_view_states[0].initialized = false;
 		layered_fog_update();
 		for (int j = 0; j < k_layered_fog_sheet_count; j++)
 		{
 			port_step();
 			long both = port_bits(port_draw());
-			port_put('a', true, both, port_bits(g_layered_fog_view_states[0].points[j].x));
-			port_put('a', true, both, port_bits(g_layered_fog_view_states[0].points[j].y));
+			port_put('a', true, both, port_bits(g_layered_fog_view_states[0].texture_offsets[j].x));
+			port_put('a', true, both, port_bits(g_layered_fog_view_states[0].texture_offsets[j].y));
 		}
 	}
 }

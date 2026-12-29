@@ -15,7 +15,7 @@ enum
 {
 	k_session_description_version = 2,
 	k_session_description_maximum_build = 0xfffe,
-	k_session_description_lobby_mode_limit = 5,
+	k_session_description_party_purpose_limit = 5,
 	k_session_description_name_length = k_session_player_name_length,
 	k_session_description_maximum_players = MAXIMUM_PLAYERS_PER_SESSION,
 	k_session_description_maximum_teams = 8,
@@ -23,7 +23,7 @@ enum
 
 	/* Bit widths shared with the matchmaking probe reply in s_session_description_payload. */
 	k_description_version_bits = 8,
-	k_description_local_key_bits = 2,
+	k_description_local_key_bits = 2,          /* unlisted here, uses_local_transport in the probe reply */
 	k_description_protocol_bits = 3,
 	k_description_build_bits = 16              /* a build number plus one */
 };
@@ -40,14 +40,16 @@ enum e_session_clock_kind
 
 struct s_bitstream;
 
-/* An XUID identifies an online player. The browser's list of these IDs starts at 0xbe,
-   so each ID has word alignment. Matchmaking uses dwords in s_message_identity. */
+/* The online ID of a player, an XUID, in words. The list of these IDs below starts at 0xbe, an address that suits
+   only words. Matchmaking uses dwords in s_message_identity. */
 struct s_session_player_identifier
 {
 	word words[sizeof(XUID) / sizeof(word)];
 };
 
-/* The host fills the parallel player lists in display order. Only player_count entries are in use. */
+/* The listing of one session. XNKID, XNKEY and XNADDR are the console's types for the ID and the key of a session
+   and the address of a machine. The host fills the parallel player lists in display order. Only player_count
+   entries are in use. */
 struct s_session_description
 {
 	short version;           /* the host sends k_session_description_version, the decoder accepts any version */
@@ -69,7 +71,7 @@ struct s_session_description
 	short private_open;
 	short public_used;
 	short private_used;
-	short lobby_mode;        /* the host sends own game or matchmaking, the decoder accepts 0 through 4 */
+	short party_purpose;     /* an e_party_purpose, own game or matchmaking. The decoder accepts 0 through 4. */
 	short state;             /* an e_session_manager_state */
 	long engine_type;        /* s_game_variant::engine_type */
 	long campaign_id;        /* NONE for a multiplayer game */
@@ -95,7 +97,8 @@ struct s_session_description
 	   the kept and the sent mask and leaves the others as they were. */
 	long team_scores[k_session_description_maximum_teams];
 	bool optional_data_present;  /* the host leaves this clear */
-	byte optional_data[k_session_description_optional_bytes];  /* omitted when the flag is clear */
+	/* Omitted when the flag is clear. Only the encoder and the decoder touch it, so its content is unknown. */
+	byte optional_data[k_session_description_optional_bytes];
 };
 
 CHECK_SIZE(s_session_player_identifier, 12);
@@ -116,7 +119,7 @@ CHECK_OFFSET(s_session_description, public_open, 0x94);
 CHECK_OFFSET(s_session_description, private_open, 0x96);
 CHECK_OFFSET(s_session_description, public_used, 0x98);
 CHECK_OFFSET(s_session_description, private_used, 0x9a);
-CHECK_OFFSET(s_session_description, lobby_mode, 0x9c);
+CHECK_OFFSET(s_session_description, party_purpose, 0x9c);
 CHECK_OFFSET(s_session_description, state, 0x9e);
 CHECK_OFFSET(s_session_description, engine_type, 0xa0);
 CHECK_OFFSET(s_session_description, campaign_id, 0xa4);
@@ -145,8 +148,9 @@ bool session_description_valid(const s_session_description *description);
 void __stdcall session_description_encode(s_bitstream *stream, void *description_data);
 
 /* Unpack a listing and return true if the counts and settings are valid and the stream does not overflow.
-   The second player count must cover the first. Store a team score only if both masks include that team.
-   Ignore appearance errors. */
+   The stream holds the player count and the team mask twice each, first what to keep and then what follows. The
+   second count must cover the first. Store a team score only if both masks include that team. Ignore appearance
+   errors. */
 bool __stdcall session_description_decode(s_bitstream *stream, void *description_data);
 
 /* Unpack a probe reply and return true if a valid listing fits in size bytes.

@@ -62,7 +62,6 @@ enum
 {
 	_material_effect_detonate = 15,
 	_material_effect_first_variant = 0,
-	_impact_effect_mode_default = 0,
 	_impact_effect_non_deterministic = 0
 };
 
@@ -94,7 +93,7 @@ CHECK_SIZE(s_liquid_arc_noise, 0x50);
 void liquid_noise_randomize(s_liquid_arc_noise *arc_noise)
 {
 	memset(arc_noise, 0, sizeof(*arc_noise));
-	dword *seed = &g_random_seeds->seed;
+	dword *seed = &g_random_seeds->local_seed;
 	for (long i = 0; i < k_liquid_noise_level_count; i++)
 		arc_noise->seeds[i] = random_next(seed);
 	arc_noise->time_offsets[_liquid_noise_rotation_offset] = random_next_real(seed, NULL, 0);
@@ -302,7 +301,7 @@ void __stdcall liquid_draw(void *payload_data)
 					if (collision_trace_line(k_collision_liquid_mask, &bases[_liquid_arc_start].position, &ray,
 						liquid_get_object(payload->liquid_index), NONE, &collision))
 					{
-						long material_effects_tag = arc->effect_tag_index;
+						long material_effects_tag = arc->material_effects_tag_index;
 						fraction = collision.t;
 						bases[_liquid_arc_end].position = collision.point;
 						// A surface can supply primary, material and secondary responses.
@@ -384,9 +383,11 @@ void __stdcall liquid_draw(void *payload_data)
 #define LIQUID_MAX(a, b) ((a) < (b) ? (b) : (a))
 #define LIQUID_PIN(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
 
-/* Bends an arc with noise. Fills in points along the line between the two origins, displaced by the noise, and
-   returns their number. Each level halves the spacing between noise samples along the line. Reduced detail drops
-   up to two levels but always leaves at least five points. */
+/* Bends an arc with noise. Fills in points along the line between the two ends of the arc, displaced by the noise,
+   and returns their number. basis holds two transforms, _liquid_arc_start and _liquid_arc_end. Their positions are
+   the ends. The noise moves the points along the forward and left axes of the start. Each level halves the spacing
+   between noise samples along the line. Reduced detail drops up to two levels but always leaves at least five
+   points. */
 // @retail 0x516d0
 long __stdcall liquid_build_noise_arc(bool reduced, dword seed,
 	const s_liquid_arc *arc, const s_liquid_arc_noise *arc_noise,
@@ -520,7 +521,7 @@ long __stdcall liquid_build_noise_arc(bool reduced, dword seed,
 		}
 	}
 
-	// Displace points along the line between the two origins using the horizontal and vertical curves.
+	// Displace points along the line between the two ends of the arc using the horizontal and vertical curves.
 	vector3f delta;
 	vector3d_from_points3d(&basis[_liquid_arc_start].position,
 		&basis[_liquid_arc_end].position, &delta);

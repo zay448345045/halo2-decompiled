@@ -11,7 +11,7 @@
 enum { GLASS = 0, SURFACES = k_maximum_shattered_surfaces + 2, CORNERS = 12, ROOM = k_prism_vertex_limit };
 
 s_structure_bsp_tag *g_loaded_level_section;
-s_collision_surface_list *g_structure_collision_bsp;
+s_bsp3d *g_structure_collision_bsp;
 s_tag_instance *g_tag_instances;
 s_tag_header_globals *g_globals_tag;
 
@@ -25,7 +25,7 @@ plane3f *__fastcall bsp3d_get_plane(s_bsp3d const *, long, plane3f *plane)
 }
 void __fastcall decal_flatten_point(real const *, short, bool, point2f *) { corners_seen++; }
 
-static s_bsp_part level_bsp;
+static s_collision_mesh_view level_bsp;
 static s_collision_surface surfaces[SURFACES];
 static s_collision_edge edges[SURFACES * CORNERS];
 
@@ -76,7 +76,7 @@ static void port_test(void)
 	level_bsp.edges = edges;
 	level_bsp.vertices = vertices;
 	g_loaded_level_section = &level;
-	g_structure_collision_bsp = (s_collision_surface_list *)&level_bsp;
+	g_structure_collision_bsp = (s_bsp3d *)&level_bsp;
 	g_tag_instances = tags;
 
 	break_row(3, ROOM);

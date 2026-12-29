@@ -16,7 +16,6 @@
 enum
 {
 	k_squad_area_types = 5, // Default and preferred areas, bits 0 and 2 in the squad's area filter.
-	_firing_position_search_squad_area = 4,
 	k_foot_path_exclusion_limit = 4
 };
 
@@ -113,7 +112,7 @@ short __stdcall actor_behavior_evaluate_continue(long actor_index, s_slot *slot,
 s_slot_action_handler g_actor_behavior_squad_area =
 {
 	{
-		_behavior_squad_area, _slot_with_callbacks, k_any_alert_on_foot_or_driver_mask, k_initial_decision_stamp, 0,
+		_behavior_squad_area, _slot_action, k_any_alert_on_foot_or_driver_mask, k_initial_decision_stamp, 0,
 		actor_behavior_squad_area_priority, actor_behavior_evaluate_continue, slot_start_true, 0, NONE, {0},
 		0, 0, 0, 0, 0, 0, 0
 	},

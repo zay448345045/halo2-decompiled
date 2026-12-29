@@ -4,6 +4,8 @@
    After physics, platform_update_motion takes a sample of the platform's pose and velocities, if the platform asked
    for a late update (one after physics). Two samples in a row give the change in pose.
    object_move_with_platform then moves one rider by that change. Items and projectiles call it as they update.
+   Units are marked as riders too, but nothing here moves them. Bipeds read the platform's velocity instead
+   (moving_platform_velocity.h).
    Read the three in this order, though the last stands first in the file. The samples are in
    g_object_carrier_list, which has one slot for each platform. */
 
@@ -28,10 +30,9 @@
 #include "vector_magnitudes.h"
 #include "matrix4x3.h"
 
-/* Search options and result buffer limit for objects_search_by_radius. */
+/* Result buffer limit for objects_search_by_radius. */
 enum
 {
-	k_object_search_all_partitions = 0,
 	k_platform_search_maximum_objects = 1024
 };
 

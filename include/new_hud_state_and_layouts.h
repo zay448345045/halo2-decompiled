@@ -1,6 +1,7 @@
-/* Each local player has a HUD with weapon, score, unit and seat layouts. The HUD tracks shield and
-   ammunition warnings. While a new status waits for images or text, the HUD draws the last status
-   that passed the loading checks. */
+/* The state of each local player's HUD and the layouts it draws. A layout is a tag that lists the widgets for
+   a weapon, the score, the unit or its seat. The HUD tracks shield and ammunition warnings. While a new status
+   waits for images or text, the HUD draws the last status that passed the loading checks.
+   Start at new_hud_update for the state, or at new_hud_status_is_loaded and new_hud_status_draw for the layouts. */
 
 #ifndef NEW_HUD_STATE_AND_LAYOUTS_H
 #define NEW_HUD_STATE_AND_LAYOUTS_H
@@ -32,11 +33,11 @@ real __fastcall new_hud_get_opacity(long user_index);
    no saved layouts to draw while the next HUD loads. */
 void __fastcall new_hud_clear_drawn_status(long user_index);
 
-/* Rebuilds target_flags for the object the unit aims at. object_index names the aiming unit.
+/* Rebuilds target_flags for the object the unit aims at.
    One flag identifies a non-hostile unit. At full aim the HUD copies two flags from the selected
    target on the object's model. It also records whether a charged weapon with a HUD layout can
    track the target. */
-void __fastcall new_hud_status_set_target_flags(long object_index, s_hud_player_status *status);
+void __fastcall new_hud_status_set_target_flags(long unit_index, s_hud_player_status *status);
 
 /* Resets the HUD for a new map: fully opaque, with no warning sounds and no shield level shown yet. */
 void __fastcall new_hud_initialize_for_new_map(void);
@@ -56,7 +57,7 @@ void __fastcall new_hud_allocate_state(void);
 void __fastcall new_hud_get_score_text(long text_token, s_name_buffer *buffer);
 
 /* Tests whether the current view allows the HUD. It must be switched on, the no-HUD campaign
-   modifier must be off and the view must be first-person, following or the observer's.
+   modifier must be off and the view must be first-person, following or the spectator's.
    The game mode can still suppress the player's HUD when the scoreboard is open. */
 bool __fastcall new_hud_is_shown();
 
@@ -79,7 +80,7 @@ void __fastcall hud_get_message_text(long string_handle, word *buffer);
 
 /* Fills the weapon record from the first magazine, battery, heat, trigger, barrel and target lock.
    Writes the weapon's HUD layout tag index or NONE to layout_index_out. */
-void __fastcall new_hud_status_set_weapon(long object_index, long *layout_index_out, s_hud_weapon_record *record);
+void __fastcall new_hud_status_set_weapon(long weapon_index, long *layout_index_out, s_hud_weapon_record *record);
 
 /* Makes this s_hud_player_status current and returns true if no visible widget has a pending request.
    The checks request images and characters in the font already set for drawing.

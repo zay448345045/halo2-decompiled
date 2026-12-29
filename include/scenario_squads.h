@@ -188,6 +188,14 @@ CHECK_OFFSET(s_ai_order_trigger_reference, flags, 0x0);
 CHECK_OFFSET(s_ai_order_trigger_reference, trigger_index, 0x4);
 CHECK_OFFSET(s_ai_order_trigger_reference, unsigned_trigger_index, 0x4);
 
+/* The dialogue of an order transition or an area switch. Zero asks for no squad line. Any other choice plus the base
+   gives the event type of the line (vocalization_request). */
+enum
+{
+	k_no_order_dialogue = 0,
+	k_order_dialogue_base = 0x6e
+};
+
 /* A change to another order, made when its triggers match. The last matching transition in the order
    supplies the new order, delay and dialogue. */
 struct s_ai_order_transition
@@ -255,8 +263,8 @@ struct s_scenario_order
 	s_order_area_selection_list alternate_areas;
 	long switch_count;
 	s_order_area_switch *switches;
-	long mask_count;
-	long *masks; /* The first mask restricts path surfaces in place of the order style. */
+	long path_surface_mask_count;
+	long *path_surface_masks; /* The first mask restricts path surfaces in place of the order style. */
 	long transition_count;
 	s_ai_order_transition *transitions;
 };
@@ -270,8 +278,8 @@ CHECK_OFFSET(s_scenario_order, area_squad_index, 0x4e);
 CHECK_OFFSET(s_scenario_order, areas, 0x54);
 CHECK_OFFSET(s_scenario_order, alternate_areas, 0x5c);
 CHECK_OFFSET(s_scenario_order, switches, 0x68);
-CHECK_OFFSET(s_scenario_order, mask_count, 0x6c);
-CHECK_OFFSET(s_scenario_order, masks, 0x70);
+CHECK_OFFSET(s_scenario_order, path_surface_mask_count, 0x6c);
+CHECK_OFFSET(s_scenario_order, path_surface_masks, 0x70);
 CHECK_OFFSET(s_scenario_order, transition_count, 0x74);
 CHECK_OFFSET(s_scenario_order, transitions, 0x78);
 

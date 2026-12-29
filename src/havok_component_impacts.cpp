@@ -11,8 +11,6 @@
 #include "game_state_module_callbacks.h"
 #include "impacts.h"
 
-#define MAXIMUM_IMPACTS 0x20
-
 // Returns the impact in the pool slot named by the low bits of its index.
 static inline s_impact *havok_impact_get(long impact_index)
 {
@@ -46,9 +44,9 @@ long havok_component_impact_find(s_havok_component *component, s_impact_data con
 }
 
 // Tries to make room for an impact and returns true if both the component list and global pool have room.
-// A specified body must allow impacts. A full list drops the last entry in list order whose priority
-// exceeds the limit. If only the pool is full, only its last entry in priority order can be dropped
-// under the same condition.
+// A specified body must allow impacts. A larger priority value makes an impact easier to drop.
+// A full list drops the last entry in list order whose priority exceeds replacement_priority_threshold.
+// If only the pool is full, only its last entry in priority order can be dropped under the same condition.
 // @retail 0x1d5500
 bool havok_component_impact_make_room(long rigid_body_index, s_havok_component *component, real replacement_priority_threshold)
 {
@@ -83,7 +81,7 @@ bool havok_component_impact_make_room(long rigid_body_index, s_havok_component *
 		{
 			impact_delete(havok_impact_list_get(component->impact_list_index)->impact_indices[evict_slot_index]);
 		}
-		else if (g_impacts->actual_count == MAXIMUM_IMPACTS)
+		else if (g_impacts->actual_count == k_maximum_impacts)
 		{
 			// An empty last slot advances the cursor for the next call and gives NONE this time.
 			long impact_index = impacts_last_sorted();
@@ -101,7 +99,7 @@ bool havok_component_impact_make_room(long rigid_body_index, s_havok_component *
 				}
 			}
 		}
-		has_room = g_impacts->actual_count < MAXIMUM_IMPACTS &&
+		has_room = g_impacts->actual_count < k_maximum_impacts &&
 			havok_component_impact_count(component) < MAXIMUM_IMPACTS_PER_COMPONENT;
 	}
 done:

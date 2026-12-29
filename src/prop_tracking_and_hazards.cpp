@@ -564,7 +564,7 @@ void actor_refresh_sight_and_memory(long actor_index)
 	s_prop_datum *node;
 	do
 	{
-		node = (s_prop_datum *)actor_advance_contact_walk(&iterator);
+		node = (s_prop_datum *)actor_prop_iterator_step(&iterator);
 		if (node)
 		{
 			bool use_sample = false;
@@ -680,7 +680,7 @@ void actor_refresh_sight_and_memory(long actor_index)
 				}
 				else
 				{
-					actor_on_prop_removed(actor_index, iterator.index);
+					actor_on_prop_reference_removed(actor_index, iterator.index);
 					actor_forget_prop(iterator.index, actor_index);
 				}
 				break;
@@ -735,14 +735,14 @@ void actor_refresh_sight_and_memory(long actor_index)
 							(view->is_search_complete ? k_other_memory_decay_after_search : k_other_memory_decay);
 						if (view->memory_remaining_ticks < 0)
 						{
-							actor_on_prop_removed(actor_index, iterator.index);
+							actor_on_prop_reference_removed(actor_index, iterator.index);
 							actor_forget_prop(iterator.index, actor_index);
 						}
 					}
 				}
 				else
 				{
-					actor_on_prop_removed(actor_index, iterator.index);
+					actor_on_prop_reference_removed(actor_index, iterator.index);
 					actor_forget_prop(iterator.index, actor_index);
 				}
 				break;
@@ -823,7 +823,7 @@ void __stdcall actor_select_tracked_props(long actor_index)
 	while (--slots_remaining);
 	s_prop_datum *reference;
 	// New candidates have no tracking slot yet.
-	while ((reference = (s_prop_datum *)actor_advance_contact_walk(&iterator)) != NULL)
+	while ((reference = (s_prop_datum *)actor_prop_iterator_step(&iterator)) != NULL)
 	{
 		if (reference->state >= _prop_perceived)
 		{
@@ -1090,7 +1090,7 @@ bool __stdcall actor_consider_unit_hazard(long actor_index, long prop_ref_index)
 	s_character_vitality_settings *definition =
 		(s_character_vitality_settings *)character_vitality_settings_get(actor->character_index);
 	if (definition)
-		range = definition->minimum_range;
+		range = definition->unit_hazard_radius;
 	if ((double)range > 0.0 &&
 		reference->state >= _prop_perceived && range + k_hazard_distance_margin > reference->distance)
 	{

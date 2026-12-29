@@ -56,7 +56,7 @@ def screen_names_from_source():
             0x1e: "c_4way_signin_screen", 7: "c_dialog_choice_screen", 8: "c_dialog_ok_screen",
             0xa7: "c_virtual_keyboard_screen"}
     # the profile settings screens on c_profile_setting_screen (a base that passes the id on), the emblem screens' ids
-    # from emblem_screen_id(mode), and the controller settings' pages
+    # from emblem_screen_id(emblem_part), and the controller settings' pages
     want.update({0x32: "c_player_color_screen", 0x34: "c_player_model_screen", 0x31: "c_player_emblem_screen",
                  0xe9: "c_player_emblem_screen", 0x29: "c_thumbstick_settings_screen", 0x28: "c_button_settings_screen",
                  0x2a: "c_look_sensitivity_settings_screen", 0x2b: "c_invert_look_settings_screen",
@@ -391,8 +391,8 @@ def session_player_records_in_the_consoles_layout():
         "session->host_member_index = session->local_member_index;" in took, took
     # the slot's handicap and team go into the record the player's copy sends
     body = source_function("player_slot_state.cpp", "void player_slot_get_session_record")
-    assert "record->handicap = (char)controller->handicap;" in body and \
-        "team = controller->team;" in body, body
+    assert "record->handicap = (char)slot->handicap;" in body and \
+        "team = slot->team;" in body, body
     # The host tests the teams bit in the rule flags located by team_offsets_in_the_consoles_layout.
     assert VARIANT_FLAGS == 0x48
     host = source_in_numbers("src/session_local_users.cpp")

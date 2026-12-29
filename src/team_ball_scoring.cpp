@@ -84,7 +84,7 @@ bool oddball_get_home_position(point3f *position, long ball_index)
 // Counts kills of ball carriers and kills by ball carriers. The killer can earn both on one kill.
 // Uncredited kills and kills credited to the victim do not count.
 // @retail 0x2bcc10
-void c_ball_possession_engine::on_player_kill(long killer, long victim, bool kill_uncredited, long award)
+void c_ball_possession_engine::on_player_kill(long killer, long victim, bool kill_uncredited, long kill_award)
 {
 	if (player_find_unit_item_of_type(victim, _weapon_objective_ball) != NONE &&
 		!kill_uncredited && killer != NONE && killer != victim)
@@ -212,7 +212,7 @@ void __stdcall oddball_update_ball(long ball_index)
 
 		// The return test queries the carried position but checks distance from home separately.
 		// This sample goes unused. The home and kill plane tests each obtain their own position.
-		item_get_carried_position(entry->object_index, &position);
+		item_get_position_or_carrier_head(entry->object_index, &position);
 		if (entry->carrier_player_index == NONE && ball_is_away_from_home(ball_index))
 		{
 			dword ticks = g_oddball_game_state->ticks_away[ball_index] + 1;

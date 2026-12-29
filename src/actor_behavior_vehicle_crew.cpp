@@ -38,7 +38,6 @@
 
 enum
 {
-	_firing_position_search_combat = 0,
 	k_alert_passenger_mask = 0x13fe,
 	k_alert_driver_or_passenger_mask = 0x1bfe,
 	k_combat_driver_mask = 0xb80
@@ -125,7 +124,9 @@ inline real distance3d_fast(point3f const *from, point3f const *to)
 	return (real)sqrt(dy * dy + (dx * dx + dz * dz));
 }
 
-// Gives stopping for a player high priority once a nonhostile driver's attention to a player exceeds the delay.
+// Gives stopping for a player high priority once a nonhostile driver has more than two seconds of attention
+// on a player. A player on foot who comes near the vehicle and faces the driver draws this attention.
+// actor_assess_combat_situation chooses the player and counts the ticks.
 // @retail 0x1bc420
 short __stdcall actor_behavior_vehicle_halt_priority(long actor_index)
 {
@@ -134,7 +135,7 @@ short __stdcall actor_behavior_vehicle_halt_priority(long actor_index)
 
 	if (actor->team == k_ai_player_team || !team_is_enemy(actor->team, k_ai_player_team))
 	{
-		if (actor->attention_player_index != NONE)
+		if (actor->attention_player_slot != NONE)
 		{
 			if (actor->player_attention_ticks > real_to_long(g_game_time_globals->ticks_per_second * k_halt_attention_seconds))
 				result = k_actor_priority_high;
@@ -168,7 +169,7 @@ short __stdcall actor_behavior_vehicle_halt_evaluate(long actor_index, s_slot *s
 	short result = g_actor_behavior_result_continue;
 
 	// As in the original, halt start leaves prop_ref_index at zero, which passes the test against NONE.
-	if (state->prop_ref_index == NONE || actor_get(actor_index)->attention_player_index == NONE)
+	if (state->prop_ref_index == NONE || actor_get(actor_index)->attention_player_slot == NONE)
 		result = g_actor_behavior_result_none;
 	return result;
 }
@@ -281,7 +282,8 @@ bool __stdcall actor_behavior_vehicle_collect_start(long actor_index, s_slot *sl
 // Guides the driver toward the chosen ally and returns true while the pickup can continue.
 // If setting the goal fails and the actor may switch targets, choosing the nearest other ally
 // on foot counts as success. The driver tries the new goal on a later path update.
-// A missing ally or a missing sector fails the move without a retry.
+// A missing ally fails the move without a retry. So does an ally whose position has no known sector,
+// a patch of walkable ground.
 // @retail 0x1bc980
 bool __stdcall actor_behavior_vehicle_collect_move(long actor_index, s_slot *slot)
 {
@@ -339,7 +341,8 @@ short __stdcall actor_behavior_vehicle_combat_priority(long actor_index)
 	return result;
 }
 
-// Records the driver's claimed firing position when the route reports arrival.
+// Adds the driver's claimed firing position to its history when the route reports arrival.
+// The history holds the four positions the actor remembers. Later searches normally skip them.
 // @retail 0x1bcc10
 void __stdcall actor_behavior_vehicle_combat_tick(long actor_index, s_slot *slot)
 {
@@ -439,7 +442,7 @@ static c_slot_mask_initializer actor_vehicle_escape_initialize_mask(
 s_slot_action_handler g_actor_behavior_vehicle_halt =
 {
 	{
-		_behavior_vehicle_halt, _slot_with_callbacks, k_any_alert_driver_mask, k_initial_decision_stamp, 0,
+		_behavior_vehicle_halt, _slot_action, k_any_alert_driver_mask, k_initial_decision_stamp, 0,
 		actor_behavior_vehicle_halt_priority, actor_behavior_vehicle_halt_evaluate,
 		actor_behavior_vehicle_halt_start, slot_proc_nothing, NONE, {0},
 		0, actor_behavior_release_prop, 0, 0, 0, 0, 0
@@ -453,7 +456,7 @@ s_slot_action_handler g_actor_behavior_vehicle_halt =
 s_slot_action_handler g_actor_behavior_vehicle_collect =
 {
 	{
-		_behavior_vehicle_collect, _slot_with_callbacks, k_any_alert_driver_mask, k_initial_decision_stamp, 0,
+		_behavior_vehicle_collect, _slot_action, k_any_alert_driver_mask, k_initial_decision_stamp, 0,
 		actor_behavior_vehicle_collect_priority, (t_slot_evaluate)actor_behavior_vehicle_collect_evaluate,
 		actor_behavior_vehicle_collect_start, 0, NONE, {0},
 		actor_behavior_clear_matching_slot_index, 0, 0, 0, 0, 0, 0
@@ -467,7 +470,7 @@ long g_actor_behavior_vehicle_combat_mask = k_combat_driver_mask;
 s_slot_action_handler g_actor_behavior_vehicle_combat =
 {
 	{
-		_behavior_vehicle_combat, _slot_with_callbacks, 0, k_initial_decision_stamp, 0,
+		_behavior_vehicle_combat, _slot_action, 0, k_initial_decision_stamp, 0,
 		actor_behavior_vehicle_combat_priority, actor_behavior_evaluate_continue, 0, 0, NONE, {0},
 		0, 0, 0, 0, 0, 0, 0
 	},
@@ -521,7 +524,7 @@ short __stdcall actor_behavior_vehicle_exit_trigger(long actor_index, s_slot *sl
 						if (player->reserved_vehicle_index == seat_object_index && player->reserved_seat_index == driver_seat &&
 							player->seat_reservation_ticks > 0)
 							goto done;
-						if (actor->attention_player_index == player_index)
+						if (actor->attention_player_slot == player_index)
 							goto done;
 					}
 

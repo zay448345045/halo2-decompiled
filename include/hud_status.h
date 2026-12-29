@@ -31,7 +31,9 @@ enum e_score_display_type
 };
 
 /* The local player's score and rival, clock and objectives, passed from the game rules to the HUD.
-   The score or number of rounds needed to fill the HUD bar is its limit. */
+   The score or number of rounds needed to fill the HUD bar is its limit.
+   The zones are the territories of a Territories game that have a map marker. For a held territory zone_progress is
+   the fraction left to defend. For a neutral one it is the progress of the player furthest along. */
 struct s_player_score_display
 {
 	long score_display_type; /* e_score_display_type, which the HUD never reads. */
@@ -92,11 +94,11 @@ enum e_hud_vitality_flags
 
 /* s_hud_player_status::target_flags. At full primary aim strength, the HUD copies two bits
    from the selected model target's lock_on_flags. They are k_model_target_first_hud_mark_flag
-   and k_model_target_second_hud_mark_flag. The target check leaves k_hud_target_unset_flag clear. */
+   and k_model_target_second_hud_mark_flag. The target check leaves k_hud_target_unused_flag clear. */
 enum e_hud_target_flags
 {
 	k_hud_target_not_hostile_flag = 1 << 0,
-	k_hud_target_unset_flag = 1 << 1,
+	k_hud_target_unused_flag = 1 << 1,
 	k_hud_target_second_mark_flag = 1 << 2,
 	k_hud_target_trackable_flag = 1 << 3,
 	k_hud_target_first_mark_flag = 1 << 4
@@ -126,7 +128,8 @@ enum e_hud_warning_icon
 	k_hud_warning_icon_count
 };
 
-/* Before the HUD has shown a shield, and while no lost part of one fades out. */
+/* Special values in s_new_hud_user. shown_shield is k_no_shown_shield before the HUD has shown a shield.
+   shield_fade_time is k_no_shield_fade before the first drop and again after a rise. */
 #define k_no_shown_shield -1.0f
 #define k_no_shield_fade -1.0f
 
@@ -399,12 +402,12 @@ struct s_new_hud_globals
 		dword status_address;
 	};
 	s_player_appearance appearance;
-	short quantity; /* Starts at NONE. The shader reads this divided by 64. */
+	short quantity; /* Index of the range that holds the player's level, set by the emblem widget before it draws.
+	                   Starts at NONE. The shader reads this divided by 64. */
 	bool is_visible;
-	/* Both flags start true on a new map. */
-	/* The game never reads either flag. */
-	bool unknown1d3;
-	bool unknown1d4;
+	/* Both flags start true on a new map. The game never reads either one. */
+	bool unused_flag_1d3;
+	bool unused_flag_1d4;
 	byte unknown1d5[0x1d8 - 0x1d5];
 	real opacity;
 	real target_opacity;
@@ -420,8 +423,8 @@ CHECK_OFFSET(s_new_hud_globals, status_address, 0x1bc);
 CHECK_OFFSET(s_new_hud_globals, appearance, 0x1c0);
 CHECK_OFFSET(s_new_hud_globals, quantity, 0x1d0);
 CHECK_OFFSET(s_new_hud_globals, is_visible, 0x1d2);
-CHECK_OFFSET(s_new_hud_globals, unknown1d3, 0x1d3);
-CHECK_OFFSET(s_new_hud_globals, unknown1d4, 0x1d4);
+CHECK_OFFSET(s_new_hud_globals, unused_flag_1d3, 0x1d3);
+CHECK_OFFSET(s_new_hud_globals, unused_flag_1d4, 0x1d4);
 CHECK_OFFSET(s_new_hud_globals, opacity, 0x1d8);
 CHECK_OFFSET(s_new_hud_globals, target_opacity, 0x1dc);
 CHECK_OFFSET(s_new_hud_globals, opacity_step, 0x1e0);
