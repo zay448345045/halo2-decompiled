@@ -1,10 +1,7 @@
 name: Android build
 
-# Builds the native Android APK (64-bit ARM) with the port's own Android build
-# (port/android/build_app.py). This repository carries only this workflow: the
-# sources are cloned from AtomGit, so no code is copied into or changed on
-# GitHub. The APK contains no game data; bring your own copy of the disc.
-# The PC link needs Clang/LLVM 18 (port/docs/building.md "The compiler").
+# Builds the native Android APK (64-bit ARM) with Gradle and the Android Gradle Plugin.
+# No code is copied into GitHub; APK contains no game data. PC link needs Clang/LLVM 18.
 
 on:
   workflow_dispatch:
@@ -12,75 +9,103 @@ on:
     branches: [ main ]
     paths:
       - .github/workflows/android.yml
-
 permissions:
   contents: write   # create the release and upload the APK
-
 env:
   SOURCE_REPO: https://atomgit.com/aztcd/halo2-android-debug.git
   SOURCE_REF: main
   NDK_VERSION: '30.0.16248370'
+  GRADLE_VERSION: '8.9'
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Clone the sources from AtomGit
         run: git clone --depth 1 --branch "$SOURCE_REF" "$SOURCE_REPO" src
-
       - name: Set up JDK 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Install the NDK, platform and build tools
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           if [ ! -x "$SDKM" ]; then SDKM=$(find "$SDK/cmdline-tools" -name sdkmanager | head -n 1); fi
           yes | "$SDKM" --licenses > /dev/null 2>&1 || true
           "$SDKM" "platforms;android-35" "build-tools;35.0.1" "platform-tools" "ndk;${NDK_VERSION}"
           echo "NDK=$SDK/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-
       - name: Install Clang 18, lld, llvm and 32-bit libraries
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y clang-18 lld-18 llvm-18 binutils \
-            gcc-multilib g++-multilib libc6-dev-i386 python3
+          sudo apt-get install -y clang-18 lld-18 llvm-18 binutils gcc-multilib g++-multilib libc6-dev-i386 python3
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
-
       - name: Check the tools
         working-directory: src
         run: |
           clang --version
           python3 port/link.py --check-tools
-
       - name: PC link (object order and names)
         working-directory: src
         run: python3 port/link.py --game-opt 2 --port-opt 3 --reuse
-
       - name: Build libgame.so for 64-bit ARM
         working-directory: src
         run: python3 port/compat/not_x86/link_arm.py --arm64 --app --android "$NDK"
-
-      - name: Build the APK
+      - name: Restore the signing key
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/halo2-key
+          key: halo2-android-signing-key-v1
+      - name: Keep one signing key so a new APK updates the installed app
+        run: |
+          KEY="$RUNNER_TEMP/halo2-key/test.p12"
+          mkdir -p "$(dirname "$KEY")"
+          if [ ! -f "$KEY" ]; then
+            "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEY" -storetype PKCS12 -storepass android -alias test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Local test"
+          fi
+          "$JAVA_HOME/bin/keytool" -list -keystore "$KEY" -storepass android > /dev/null
+          echo "HALO2_KEYSTORE=$KEY" >> "$GITHUB_ENV"
+      - name: Prepare the native libraries and the version (Gradle input)
         working-directory: src
-        run: python3 port/android/build_app.py "$RUNNER_TEMP/halo2-android"
-
+        run: |
+          game=$(find build/port -name libgame.so -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)
+          echo "Game library: $game"
+          python3 port/android/gradle/prebuild.py --library "$game"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Build the APK with Gradle
+        working-directory: src/port/android/gradle
+        env:
+          NDK_VERSION: ${{ env.NDK_VERSION }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
       - name: Collect the APK
         run: |
           mkdir -p dist
-          apk=$(find "$RUNNER_TEMP/halo2-android" -name '*.apk' | head -n 1)
+          apk=$(find src/port/android/gradle/app/build/outputs/apk -name '*.apk' | head -n 1)
           echo "APK: $apk"
-          cp "$apk" dist/
-
+          cp "$apk" dist/halo2.apk
+          "$ANDROID_HOME/build-tools/35.0.1/aapt2" dump badging dist/halo2.apk | head -n 3
+          sha256sum dist/halo2.apk
       - name: Upload the APK to a release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: android-${{ github.run_number }}
           name: Halo 2 (native port) Android ${{ github.run_number }}
-          files: dist/*.apk
+          files: dist/halo2.apk
           token: ${{ secrets.GITHUB_TOKEN }}
+      # The runner pushes the APK straight to the AtomGit release; no local download or re-upload.
+      - name: Check out the workflow scripts
+        uses: actions/checkout@v4
+        with:
+          path: ci
+      - name: Publish the APK to the AtomGit release
+        env:
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+          TAG: android-${{ github.run_number }}
+          APK: dist/halo2.apk
+        run: python3 ci/.github/scripts/publish_atomgit.py
